@@ -4,43 +4,30 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin Dashboard - Rekap Pengiriman Emas</title>
+
+  <!-- PENGAMAN LAPIS 1: BLOKIR AKSES LANGSUNG SEBELUM HALAMAN DIRENDER -->
+  <script>
+    (function () {
+      const token = sessionStorage.getItem("gold_admin_token");
+      const exp = Number(sessionStorage.getItem("gold_admin_exp") || 0);
+      if (!token || Date.now() > exp) {
+        sessionStorage.removeItem("gold_admin_token");
+        sessionStorage.removeItem("gold_admin_exp");
+        sessionStorage.removeItem("gold_admin_cache");
+        document.documentElement.style.display = "none";
+        window.location.replace("index.html?denied=1");
+      }
+    })();
+  </script>
+
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Library SheetJS untuk Export Excel (.xlsx) -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500/30">
-
-  <!-- LAYAR LOGIN ADMIN -->
-  <div id="loginScreen" class="hidden min-h-screen flex items-center justify-center px-4">
-    <div class="w-full max-w-sm p-7 rounded-2xl bg-slate-900/80 border border-slate-800 backdrop-blur-md shadow-2xl">
-      <div class="flex items-center justify-between gap-2 mb-3">
-        <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-medium">
-          Akses Terbatas
-        </span>
-        <a href="index.html" class="text-xs text-slate-400 hover:text-amber-400 transition">
-          ← Kembali ke Form
-        </a>
-      </div>
-      <h1 class="text-xl font-bold text-white">Admin Dashboard</h1>
-      <p class="text-xs text-slate-400 mt-1 mb-6">Masukkan PIN Admin untuk melihat rekap data pengiriman emas.</p>
-
-      <form id="loginForm" class="space-y-4">
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">PIN Admin</label>
-          <input type="password" id="pinInput" required placeholder="••••••"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tracking-widest focus:outline-none focus:border-amber-500 transition" />
-        </div>
-        <p id="loginError" class="hidden text-xs text-rose-400"></p>
-        <button type="submit" id="loginBtn"
-          class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition">
-          Masuk Dashboard
-        </button>
-      </form>
-    </div>
-  </div>
+<body class="hidden min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500/30">
 
   <!-- KONTEN UTAMA DASHBOARD -->
-  <div id="dashboardScreen" class="hidden max-w-7xl mx-auto py-8 px-4 sm:px-6 space-y-6">
+  <div id="dashboardScreen" class="max-w-7xl mx-auto py-8 px-4 sm:px-6 space-y-6">
 
     <!-- Top Bar -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md">
@@ -170,7 +157,7 @@
           </thead>
           <tbody id="tableBody" class="divide-y divide-slate-800/70 text-sm">
             <tr>
-              <td colspan="8" class="py-10 text-center text-slate-500 text-xs">Memuat data...</td>
+              <td colspan="8" class="py-10 text-center text-slate-500 text-xs">Memverifikasi sesi & memuat data...</td>
             </tr>
           </tbody>
         </table>
@@ -245,7 +232,7 @@
       </div>
       <h3 class="text-lg font-bold text-white">Apakah Anda yakin keluar?</h3>
       <p class="text-xs text-slate-400 mt-1.5 mb-6">
-        Sesi admin akan diakhiri dan Anda akan diarahkan kembali ke halaman utama form pengisian.
+        Sesi admin akan diakhiri secara permanen dan Anda akan diarahkan kembali ke halaman utama.
       </p>
       <div class="flex items-center gap-2.5">
         <button type="button" id="cancelLogoutBtn"
@@ -269,85 +256,80 @@
     let activeModalIndex = null;
     const updatingRows = new Set();
 
-    const loginScreen = document.getElementById("loginScreen");
-    const dashboardScreen = document.getElementById("dashboardScreen");
-    const loginForm = document.getElementById("loginForm");
-    const loginError = document.getElementById("loginError");
-    const loginBtn = document.getElementById("loginBtn");
     const refreshBtn = document.getElementById("refreshBtn");
 
-    // Inisialisasi sesi tanpa flash layar login
-    const savedPin = sessionStorage.getItem("gold_admin_pin");
-    if (savedPin) {
-      dashboardScreen.classList.remove("hidden");
+    function forceKickToIndex(reasonParam) {
+      const token = sessionStorage.getItem("gold_admin_token");
+      if (token) {
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "adminLogout", token })
+        }).catch(() => {});
+      }
+      sessionStorage.removeItem("gold_admin_token");
+      sessionStorage.removeItem("gold_admin_exp");
+      sessionStorage.removeItem("gold_admin_cache");
+      window.location.replace(reasonParam ? `index.html?${reasonParam}` : "index.html");
+    }
 
+    // PENGAMAN LAPIS 2: VERIFIKASI TOKEN KE SERVER GOOGLE APPS SCRIPT
+    const activeToken = sessionStorage.getItem("gold_admin_token");
+    if (!activeToken) {
+      forceKickToIndex("denied=1");
+    } else {
       const cachedRaw = sessionStorage.getItem("gold_admin_cache");
       if (cachedRaw) {
         try {
           allRecords = JSON.parse(cachedRaw) || [];
+          document.body.classList.remove("hidden");
           applyFilters();
         } catch (_) {}
       }
-
-      fetchRecords(savedPin, true);
-    } else {
-      loginScreen.classList.remove("hidden");
+      fetchRecords(activeToken);
     }
 
-    loginForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const pin = document.getElementById("pinInput").value.trim();
-      await fetchRecords(pin, false);
-    });
-
-    async function fetchRecords(pin, isAutoLogin) {
-      if (isAutoLogin) {
-        refreshBtn.disabled = true;
-        refreshBtn.textContent = "Menyinkronkan...";
-      } else {
-        loginBtn.disabled = true;
-        loginBtn.textContent = "Memverifikasi...";
-        loginError.classList.add("hidden");
-      }
+    async function fetchRecords(token) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Menyinkronkan...";
 
       try {
-        const res = await fetch(`${SCRIPT_URL}?key=${encodeURIComponent(pin)}`);
+        const res = await fetch(`${SCRIPT_URL}?token=${encodeURIComponent(token)}`);
         const data = await res.json();
 
         if (data.status === "success") {
-          sessionStorage.setItem("gold_admin_pin", pin);
           allRecords = data.records || [];
           sessionStorage.setItem("gold_admin_cache", JSON.stringify(allRecords));
-
-          loginScreen.classList.add("hidden");
-          dashboardScreen.classList.remove("hidden");
+          document.body.classList.remove("hidden");
           applyFilters();
         } else {
-          sessionStorage.removeItem("gold_admin_pin");
-          sessionStorage.removeItem("gold_admin_cache");
-          dashboardScreen.classList.add("hidden");
-          loginScreen.classList.remove("hidden");
-
-          if (!isAutoLogin) {
-            loginError.textContent = data.message || "PIN salah.";
-            loginError.classList.remove("hidden");
-          }
+          // Token palsu atau kedaluwarsa di server -> langsung tendang
+          forceKickToIndex("denied=1");
         }
       } catch (err) {
-        if (!isAutoLogin) {
-          loginError.textContent = "Gagal terhubung ke server: " + err.message;
-          loginError.classList.remove("hidden");
-        } else if (allRecords.length === 0) {
+        if (allRecords.length === 0) {
+          document.body.classList.remove("hidden");
           document.getElementById("tableBody").innerHTML =
             `<tr><td colspan="8" class="py-10 text-center text-rose-400 text-xs">Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`;
         }
       } finally {
         refreshBtn.disabled = false;
         refreshBtn.textContent = "Muat Ulang Data";
-        loginBtn.disabled = false;
-        loginBtn.textContent = "Masuk Dashboard";
       }
     }
+
+    // PENGAMAN LAPIS 3: AUTO-LOGOUT JIKA IDLE 15 MENIT
+    let idleTimer;
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        forceKickToIndex("timeout=1");
+      }, 15 * 60 * 1000);
+    }
+    ["mousemove", "keydown", "click", "scroll"].forEach((evt) => {
+      document.addEventListener(evt, resetIdleTimer, { passive: true });
+    });
+    resetIdleTimer();
 
     // Filter & Pencarian
     const searchInput = document.getElementById("searchInput");
@@ -369,8 +351,9 @@
     });
 
     refreshBtn.addEventListener("click", () => {
-      const pin = sessionStorage.getItem("gold_admin_pin");
-      if (pin) fetchRecords(pin, true);
+      const token = sessionStorage.getItem("gold_admin_token");
+      if (token) fetchRecords(token);
+      else forceKickToIndex("denied=1");
     });
 
     // Kontrol Pop-up Konfirmasi Keluar
@@ -393,9 +376,7 @@
     });
 
     confirmLogoutBtn.addEventListener("click", () => {
-      sessionStorage.removeItem("gold_admin_pin");
-      sessionStorage.removeItem("gold_admin_cache");
-      window.location.href = "index.html";
+      forceKickToIndex("");
     });
 
     document.addEventListener("keydown", (e) => {
@@ -464,8 +445,11 @@
     // ==========================================
     window.updateVerificationStatus = async function (index, newStatus) {
       const item = filteredRecords[index];
-      const pin = sessionStorage.getItem("gold_admin_pin");
-      if (!item || !pin) return;
+      const token = sessionStorage.getItem("gold_admin_token");
+      if (!item || !token) {
+        forceKickToIndex("denied=1");
+        return;
+      }
 
       const rowKey = `${item.rowNumber}_${item.batchId}`;
       if (updatingRows.has(rowKey)) return;
@@ -482,7 +466,7 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             action: "updateStatus",
-            key: pin,
+            token: token,
             rowNumber: item.rowNumber,
             batchId: item.batchId,
             namaAkun: item.namaAkun,
@@ -496,6 +480,9 @@
           item.statusVerifikasi = newStatus;
           if (result.rowNumber) item.rowNumber = result.rowNumber;
           sessionStorage.setItem("gold_admin_cache", JSON.stringify(allRecords));
+        } else if (result.status === "unauthorized") {
+          forceKickToIndex("denied=1");
+          return;
         } else {
           alert("Gagal memperbarui status: " + (result.message || "Terjadi kesalahan."));
         }
@@ -895,7 +882,6 @@
         "Link Foto Sesudah": item.fotoSesudah
       }));
 
-      // Tambahkan baris total di paling bawah
       const totalEmas = filteredRecords.reduce((sum, r) => sum + Number(r.jumlahEmas || 0), 0);
       rows.push({
         "No": "",
