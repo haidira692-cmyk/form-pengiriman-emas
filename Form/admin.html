@@ -40,7 +40,7 @@
   </div>
 
   <!-- KONTEN UTAMA DASHBOARD -->
-  <div id="dashboardScreen" class="hidden max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-6">
+  <div id="dashboardScreen" class="hidden max-w-7xl mx-auto py-8 px-4 sm:px-6 space-y-6">
 
     <!-- Top Bar -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md">
@@ -120,8 +120,8 @@
     <!-- Bar Filter -->
     <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
       <div class="lg:col-span-2">
-        <label class="block text-xs text-slate-400 mb-1">Cari Nama Akun atau ID Batch</label>
-        <input type="text" id="searchInput" placeholder="Ketik nama akun atau BATCH-..."
+        <label class="block text-xs text-slate-400 mb-1">Cari Pengirim, Penerima, atau ID Batch</label>
+        <input type="text" id="searchInput" placeholder="Ketik pengirim, penerima, atau BATCH-..."
           class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
       </div>
       <div>
@@ -160,7 +160,8 @@
             <tr class="border-b border-slate-800 bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400">
               <th class="py-3.5 px-4">Waktu</th>
               <th class="py-3.5 px-4">ID Batch</th>
-              <th class="py-3.5 px-4">Nama Akun</th>
+              <th class="py-3.5 px-4">Nama Akun (Pengirim)</th>
+              <th class="py-3.5 px-4">Akun Penerima</th>
               <th class="py-3.5 px-4 text-right">Jumlah Emas</th>
               <th class="py-3.5 px-4 text-center">Bukti Foto</th>
               <th class="py-3.5 px-4 text-center">Status</th>
@@ -169,7 +170,7 @@
           </thead>
           <tbody id="tableBody" class="divide-y divide-slate-800/70 text-sm">
             <tr>
-              <td colspan="7" class="py-10 text-center text-slate-500 text-xs">Memuat data...</td>
+              <td colspan="8" class="py-10 text-center text-slate-500 text-xs">Memuat data...</td>
             </tr>
           </tbody>
         </table>
@@ -338,7 +339,7 @@
           loginError.classList.remove("hidden");
         } else if (allRecords.length === 0) {
           document.getElementById("tableBody").innerHTML =
-            `<tr><td colspan="7" class="py-10 text-center text-rose-400 text-xs">Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`;
+            `<tr><td colspan="8" class="py-10 text-center text-rose-400 text-xs">Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`;
         }
       } finally {
         refreshBtn.disabled = false;
@@ -420,6 +421,7 @@
         const matchText =
           !keyword ||
           String(item.namaAkun).toLowerCase().includes(keyword) ||
+          String(item.akunPenerima || "").toLowerCase().includes(keyword) ||
           String(item.batchId).toLowerCase().includes(keyword);
 
         const matchStatus = statusFilter === "ALL" || itemStatus === statusFilter;
@@ -753,7 +755,7 @@
     function renderTable() {
       const tbody = document.getElementById("tableBody");
       if (filteredRecords.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 text-xs">Tidak ada data pengiriman yang sesuai.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-slate-500 text-xs">Tidak ada data pengiriman yang sesuai.</td></tr>`;
         return;
       }
 
@@ -779,6 +781,7 @@
               <td class="py-3.5 px-4 text-xs text-slate-400 whitespace-nowrap">${dateFormatted}</td>
               <td class="py-3.5 px-4 text-xs font-mono text-slate-300 whitespace-nowrap">${item.batchId}</td>
               <td class="py-3.5 px-4 font-medium text-white">${escapeHtml(item.namaAkun)}</td>
+              <td class="py-3.5 px-4 font-medium text-amber-300">${escapeHtml(item.akunPenerima || "-")}</td>
               <td class="py-3.5 px-4 text-right font-semibold text-amber-400 whitespace-nowrap">
                 ${Number(item.jumlahEmas).toLocaleString("id-ID")}
               </td>
@@ -843,7 +846,7 @@
 
       activeModalIndex = index;
 
-      document.getElementById("modalTitle").textContent = `Akun: ${item.namaAkun} (${Number(item.jumlahEmas).toLocaleString("id-ID")} Emas)`;
+      document.getElementById("modalTitle").textContent = `${item.namaAkun} → ${item.akunPenerima || "-"} (${Number(item.jumlahEmas).toLocaleString("id-ID")} Emas)`;
       document.getElementById("modalSubtitle").textContent = `${item.batchId} • ${new Date(item.timestamp).toLocaleString("id-ID")}`;
 
       document.getElementById("imgBefore").src = extractDriveImageUrl(item.fotoSebelum);
@@ -884,7 +887,8 @@
         "No": i + 1,
         "Waktu Pengiriman": new Date(item.timestamp).toLocaleString("id-ID"),
         "ID Batch": item.batchId,
-        "Nama Akun": item.namaAkun,
+        "Nama Akun (Pengirim)": item.namaAkun,
+        "Akun Penerima": item.akunPenerima || "-",
         "Jumlah Emas": Number(item.jumlahEmas),
         "Status Verifikasi": item.statusVerifikasi || "Pending",
         "Link Foto Sebelum": item.fotoSebelum,
@@ -897,7 +901,8 @@
         "No": "",
         "Waktu Pengiriman": "",
         "ID Batch": "",
-        "Nama Akun": "TOTAL KESELURUHAN",
+        "Nama Akun (Pengirim)": "",
+        "Akun Penerima": "TOTAL KESELURUHAN",
         "Jumlah Emas": totalEmas,
         "Status Verifikasi": "",
         "Link Foto Sebelum": "",
@@ -910,6 +915,7 @@
         { wch: 22 }, // Waktu
         { wch: 24 }, // ID Batch
         { wch: 22 }, // Nama Akun
+        { wch: 22 }, // Akun Penerima
         { wch: 16 }, // Jumlah Emas
         { wch: 18 }, // Status Verifikasi
         { wch: 45 }, // Link Sebelum
