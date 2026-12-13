@@ -30,7 +30,7 @@
       </div>
 
       <p class="text-sm text-slate-400 mt-2">
-        Kirim bukti transaksi emas atau lacak status verifikasi laporan menggunakan ID Batch dan Nama Akun.
+        Kirim bukti transaksi emas atau lacak status verifikasi laporan menggunakan ID Batch, Nama Akun, maupun Akun Penerima.
       </p>
 
       <!-- Navigasi Tab -->
@@ -51,6 +51,20 @@
     <!-- ========================================== -->
     <div id="panelForm">
       <form id="goldForm" class="space-y-6">
+
+        <!-- Akun Penerima (Cukup Diisi Sekali untuk Seluruh Pengirim di Batch Ini) -->
+        <div class="p-6 rounded-2xl bg-slate-900/70 border border-amber-500/25 backdrop-blur-md shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <label for="akunPenerimaInput" class="block text-xs font-semibold uppercase tracking-wider text-amber-400">
+              Akun Penerima <span class="text-rose-400">*</span>
+            </label>
+            <span class="text-[11px] text-slate-500">Berlaku untuk semua pengirim di bawah</span>
+          </div>
+          <input type="text" id="akunPenerimaInput" name="akunPenerima" required placeholder="Contoh: Raja_Emas88"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition" />
+        </div>
+
+        <!-- Daftar Pengirim Dinamis -->
         <div id="sendersContainer" class="space-y-5">
           <!-- Card Pengirim Pertama (Default) -->
           <div class="sender-card p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md shadow-lg transition-all" data-index="1">
@@ -64,9 +78,9 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <!-- Nama Akun -->
+              <!-- Nama Akun (Pengirim) -->
               <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">Nama Akun <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Nama Akun (Pengirim) <span class="text-rose-400">*</span></label>
                 <input type="text" name="namaAkun" required placeholder="Contoh: Sultan_Gold99"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition" />
               </div>
@@ -134,12 +148,12 @@
       <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md shadow-xl">
         <h2 class="text-base font-semibold text-white">Lacak Status Pengiriman</h2>
         <p class="text-xs text-slate-400 mt-1 mb-4">
-          Masukkan <span class="text-slate-200 font-medium">ID Batch</span> (contoh: <code class="text-amber-400">BATCH-20261213-...</code>) atau <span class="text-slate-200 font-medium">Nama Akun</span> untuk melihat status verifikasi admin.
+          Masukkan <span class="text-slate-200 font-medium">ID Batch</span>, <span class="text-slate-200 font-medium">Nama Akun</span>, atau <span class="text-slate-200 font-medium">Akun Penerima</span> untuk melihat status verifikasi admin.
         </p>
 
         <form id="statusSearchForm" class="flex flex-col sm:flex-row gap-2.5">
           <input type="text" id="statusQueryInput" required minlength="3"
-            placeholder="Ketik ID Batch atau Nama Akun..."
+            placeholder="Ketik ID Batch, Nama Akun, atau Akun Penerima..."
             class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition" />
           <button type="submit" id="statusSearchBtn"
             class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm shadow-lg shadow-amber-500/20 transition disabled:opacity-50">
@@ -195,6 +209,7 @@
     // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLuwLMwtzF67jgbM6kHkvQxQBBh9y_xqXvjhW_1ohuxHHhdCwWSuzk05m84TiWvZZk/exec";
 
+    const akunPenerimaInput = document.getElementById("akunPenerimaInput");
     const sendersContainer = document.getElementById("sendersContainer");
     const addSenderBtn = document.getElementById("addSenderBtn");
     const goldForm = document.getElementById("goldForm");
@@ -289,7 +304,7 @@
           statusResultsContainer.innerHTML = `
             <div class="p-8 rounded-2xl bg-slate-900/60 border border-slate-800 text-center space-y-1">
               <p class="text-sm font-medium text-slate-300">Data tidak ditemukan</p>
-              <p class="text-xs text-slate-500">Pastikan penulisan ID Batch atau Nama Akun sudah benar.</p>
+              <p class="text-xs text-slate-500">Pastikan penulisan ID Batch, Nama Akun, atau Akun Penerima sudah benar.</p>
             </div>
           `;
           return;
@@ -324,7 +339,11 @@
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <span class="text-[11px] font-mono text-slate-400">${escapeHtml(item.batchId)}</span>
-                    <h3 class="text-base font-bold text-white mt-0.5">${escapeHtml(item.namaAkun)}</h3>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="text-sm sm:text-base font-bold text-white">${escapeHtml(item.namaAkun)}</span>
+                      <span class="text-xs text-slate-500">→</span>
+                      <span class="text-sm sm:text-base font-semibold text-amber-300">${escapeHtml(item.akunPenerima || "-")}</span>
+                    </div>
                   </div>
                   ${badgeHtml}
                 </div>
@@ -505,6 +524,7 @@
       submitBtn.textContent = "Mengunggah Foto & Menyimpan Data...";
       statusAlert.classList.add("hidden");
 
+      const akunPenerima = akunPenerimaInput.value.trim();
       const cards = sendersContainer.querySelectorAll(".sender-card");
       const entries = [];
 
@@ -521,7 +541,7 @@
           return;
         }
 
-        entries.push({ namaAkun, jumlahEmas, fotoSebelum, fotoSesudah });
+        entries.push({ namaAkun, akunPenerima, jumlahEmas, fotoSebelum, fotoSesudah });
       }
 
       try {
@@ -537,7 +557,7 @@
           statusAlert.innerHTML = `
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p class="font-semibold text-emerald-200">Berhasil! ${entries.length} data pengiriman emas tersimpan.</p>
+                <p class="font-semibold text-emerald-200">Berhasil! ${entries.length} data pengiriman ke <span class="text-amber-300">${escapeHtml(akunPenerima)}</span> tersimpan.</p>
                 <p class="text-xs text-emerald-300/90 mt-1">Simpan ID Batch Anda: <span class="font-mono font-bold underline">${safeBatch}</span></p>
               </div>
               <button type="button" onclick="trackBatchDirectly('${safeBatch}')"
