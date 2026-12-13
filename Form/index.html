@@ -9,6 +9,12 @@
 <body class="min-h-screen bg-slate-950 text-slate-100 py-10 px-4 selection:bg-amber-500/30">
 
   <div class="max-w-2xl mx-auto">
+    <!-- Banner Peringatan Akses Ditolak / Sesi Berakhir -->
+    <div id="securityNoticeBanner" class="hidden mb-4 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between gap-3">
+      <span id="securityNoticeText"></span>
+      <button type="button" id="closeNoticeBtn" class="text-rose-400 hover:text-white font-semibold">✕</button>
+    </div>
+
     <!-- Header -->
     <div class="mb-6 p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md shadow-xl">
       <div class="flex items-start justify-between gap-4">
@@ -52,7 +58,7 @@
     <div id="panelForm">
       <form id="goldForm" class="space-y-6">
 
-        <!-- Akun Penerima (Cukup Diisi Sekali untuk Seluruh Pengirim di Batch Ini) -->
+        <!-- Akun Penerima (Cukup Diisi Sekali) -->
         <div class="p-6 rounded-2xl bg-slate-900/70 border border-amber-500/25 backdrop-blur-md shadow-lg">
           <div class="flex items-center justify-between gap-2 mb-2">
             <label for="akunPenerimaInput" class="block text-xs font-semibold uppercase tracking-wider text-amber-400">
@@ -216,6 +222,26 @@
     const submitBtn = document.getElementById("submitBtn");
     const statusAlert = document.getElementById("statusAlert");
 
+    // Banner Peringatan Keamanan
+    const securityNoticeBanner = document.getElementById("securityNoticeBanner");
+    const securityNoticeText = document.getElementById("securityNoticeText");
+    document.getElementById("closeNoticeBtn").addEventListener("click", () => {
+      securityNoticeBanner.classList.add("hidden");
+    });
+
+    (function checkRedirectReason() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("denied") === "1") {
+        securityNoticeText.textContent = "Akses ditolak! Panel admin tidak dapat dibuka langsung tanpa login yang sah.";
+        securityNoticeBanner.classList.remove("hidden");
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (urlParams.get("timeout") === "1") {
+        securityNoticeText.textContent = "Sesi admin berakhir otomatis karena tidak ada aktivitas selama 15 menit.";
+        securityNoticeBanner.classList.remove("hidden");
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    })();
+
     // Elemen Tab Navigasi
     const tabFormBtn = document.getElementById("tabFormBtn");
     const tabStatusBtn = document.getElementById("tabStatusBtn");
@@ -376,9 +402,17 @@
     }
 
     // ==========================================
-    // 3. KONTROL POP-UP LOGIN ADMIN
+    // 3. KONTROL POP-UP LOGIN ADMIN (TOKEN)
     // ==========================================
     function openLoginModal() {
+      // Jika sesi token masih aktif, langsung masuk tanpa input ulang
+      const existingToken = sessionStorage.getItem("gold_admin_token");
+      const existingExp = Number(sessionStorage.getItem("gold_admin_exp") || 0);
+      if (existingToken && Date.now() < existingExp) {
+        window.location.href = "admin.html";
+        return;
+      }
+
       adminLoginForm.reset();
       adminLoginError.classList.add("hidden");
       loginModal.classList.remove("hidden");
@@ -409,15 +443,21 @@
       if (!pin) return;
 
       loginSubmitBtn.disabled = true;
-      loginSubmitBtn.textContent = "Memeriksa...";
+      loginSubmitBtn.textContent = "Memverifikasi...";
       adminLoginError.classList.add("hidden");
 
       try {
-        const res = await fetch(`${SCRIPT_URL}?key=${encodeURIComponent(pin)}`);
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "adminLogin", pin })
+        });
         const data = await res.json();
 
-        if (data.status === "success") {
-          sessionStorage.setItem("gold_admin_pin", pin);
+        if (data.status === "success" && data.token) {
+          const expiresAt = Date.now() + Number(data.expiresIn || 7200) * 1000;
+          sessionStorage.setItem("gold_admin_token", data.token);
+          sessionStorage.setItem("gold_admin_exp", String(expiresAt));
           sessionStorage.setItem("gold_admin_cache", JSON.stringify(data.records || []));
           window.location.href = "admin.html";
         } else {
