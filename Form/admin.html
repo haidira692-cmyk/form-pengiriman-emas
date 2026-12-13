@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard - Rekap Pengiriman Emas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Library SheetJS untuk Export Excel (.xlsx) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500/30">
+
+  <!-- LAYAR LOGIN ADMIN -->
+  <div id="loginScreen" class="hidden min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-sm p-7 rounded-2xl bg-slate-900/80 border border-slate-800 backdrop-blur-md shadow-2xl">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <span class="inline-flex items-center px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-medium">
+          Akses Terbatas
+        </span>
+        <a href="Member.html" class="text-xs text-slate-400 hover:text-amber-400 transition">
+          ← Kembali ke Form
+        </a>
+      </div>
+      <h1 class="text-xl font-bold text-white">Admin Dashboard</h1>
+      <p class="text-xs text-slate-400 mt-1 mb-6">Masukkan PIN Admin untuk melihat rekap data pengiriman emas.</p>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">PIN Admin</label>
+          <input type="password" id="pinInput" required placeholder="••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white tracking-widest focus:outline-none focus:border-amber-500 transition" />
+        </div>
+        <p id="loginError" class="hidden text-xs text-rose-400"></p>
+        <button type="submit" id="loginBtn"
+          class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition">
+          Masuk Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- KONTEN UTAMA DASHBOARD -->
+  <div id="dashboardScreen" class="hidden max-w-6xl mx-auto py-8 px-4 sm:px-6 space-y-6">
+
+    <!-- Top Bar -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md">
+      <div>
+        <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-medium mb-2">
+          Panel Rekapitulasi & Verifikasi
+        </div>
+        <h1 class="text-2xl font-bold text-white">Dashboard Pengiriman Emas</h1>
+        <p class="text-xs text-slate-400 mt-0.5">Verifikasi bukti pengiriman, pantau tren harian, dan unduh laporan Excel.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="refreshBtn"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition disabled:opacity-50">
+          Muat Ulang Data
+        </button>
+        <button id="exportExcelBtn"
+          class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold shadow-lg shadow-emerald-500/20 transition">
+          Download Excel (.xlsx)
+        </button>
+        <button id="logoutBtn"
+          class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-400 text-xs font-medium transition">
+          Keluar
+        </button>
+      </div>
+    </div>
+
+    <!-- Kartu Statistik (KPI) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <p class="text-xs text-slate-400">Total Emas Terkirim</p>
+        <p id="statTotalGold" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+        <p id="statApprovedGold" class="text-[11px] text-emerald-400 mt-1">Disetujui: 0 Emas</p>
+      </div>
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <p class="text-xs text-slate-400">Menunggu Verifikasi (Pending)</p>
+        <p id="statPendingCount" class="text-2xl font-bold text-amber-300 mt-1">0</p>
+        <p class="text-[11px] text-slate-500 mt-1">Perlu pengecekan bukti</p>
+      </div>
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <p class="text-xs text-slate-400">Transaksi Disetujui</p>
+        <p id="statApprovedCount" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        <p class="text-[11px] text-slate-500 mt-1">Bukti valid</p>
+      </div>
+      <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <p class="text-xs text-slate-400">Transaksi Ditolak</p>
+        <p id="statRejectedCount" class="text-2xl font-bold text-rose-400 mt-1">0</p>
+        <p class="text-[11px] text-slate-500 mt-1">Tidak lolos verifikasi</p>
+      </div>
+    </div>
+
+    <!-- GRAFIK TREN HARIAN (PURE SVG) -->
+    <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 backdrop-blur-md">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Tren Jumlah Pengiriman Emas Harian</h2>
+          <p class="text-xs text-slate-400">Akumulasi volume emas per tanggal berdasarkan filter aktif</p>
+        </div>
+        <div id="chartPeakBadge" class="hidden self-start sm:self-auto px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-medium">
+          Puncak: -
+        </div>
+      </div>
+
+      <div id="chartWrapper" class="relative w-full select-none">
+        <svg id="dailyTrendSvg" viewBox="0 0 840 260" class="w-full h-auto overflow-visible"></svg>
+
+        <!-- Tooltip Interaktif -->
+        <div id="chartTooltip"
+          class="hidden pointer-events-none absolute z-20 px-3.5 py-2.5 rounded-xl bg-slate-950/95 border border-amber-500/40 shadow-xl backdrop-blur-md text-xs transition-opacity duration-75">
+          <p id="tooltipDate" class="text-slate-400 font-medium mb-1"></p>
+          <p id="tooltipGold" class="text-amber-400 font-bold text-sm"></p>
+          <p id="tooltipCount" class="text-slate-300 text-[11px] mt-0.5"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bar Filter -->
+    <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      <div class="lg:col-span-2">
+        <label class="block text-xs text-slate-400 mb-1">Cari Nama Akun atau ID Batch</label>
+        <input type="text" id="searchInput" placeholder="Ketik nama akun atau BATCH-..."
+          class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Status Verifikasi</label>
+        <select id="statusFilterInput"
+          class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500">
+          <option value="ALL">Semua Status</option>
+          <option value="Pending">Pending</option>
+          <option value="Disetujui">Disetujui</option>
+          <option value="Ditolak">Ditolak</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Dari Tanggal</label>
+        <input type="date" id="startDateInput"
+          class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500" />
+      </div>
+      <div class="flex gap-2">
+        <div class="flex-1">
+          <label class="block text-xs text-slate-400 mb-1">Sampai Tanggal</label>
+          <input type="date" id="endDateInput"
+            class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <button id="resetFilterBtn" title="Reset Filter"
+          class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabel Data -->
+    <div class="rounded-2xl bg-slate-900/70 border border-slate-800 overflow-hidden shadow-xl">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 bg-slate-950/60 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-3.5 px-4">Waktu</th>
+              <th class="py-3.5 px-4">ID Batch</th>
+              <th class="py-3.5 px-4">Nama Akun</th>
+              <th class="py-3.5 px-4 text-right">Jumlah Emas</th>
+              <th class="py-3.5 px-4 text-center">Bukti Foto</th>
+              <th class="py-3.5 px-4 text-center">Status</th>
+              <th class="py-3.5 px-4 text-center">Aksi Verifikasi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/70 text-sm">
+            <tr>
+              <td colspan="7" class="py-10 text-center text-slate-500 text-xs">Memuat data...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PERBANDINGAN FOTO SEBELUM & SESUDAH -->
+  <div id="photoModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
+        <div>
+          <h3 id="modalTitle" class="font-semibold text-white text-base">Bukti Pengiriman</h3>
+          <p id="modalSubtitle" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button id="closeModalBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">
+          Tutup
+        </button>
+      </div>
+
+      <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[68vh] overflow-y-auto">
+        <!-- Foto Sebelum -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">1. Foto Sebelum</span>
+            <a id="linkBeforeDrive" href="#" target="_blank" class="text-xs text-amber-400 hover:underline">Buka di Drive ↗</a>
+          </div>
+          <div class="aspect-video rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center">
+            <img id="imgBefore" src="" alt="Bukti Sebelum" class="w-full h-full object-contain" />
+          </div>
+        </div>
+
+        <!-- Foto Sesudah -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">2. Foto Sesudah</span>
+            <a id="linkAfterDrive" href="#" target="_blank" class="text-xs text-amber-400 hover:underline">Buka di Drive ↗</a>
+          </div>
+          <div class="aspect-video rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center">
+            <img id="imgAfter" src="" alt="Bukti Sesudah" class="w-full h-full object-contain" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Aksi Verifikasi Cepat di Modal -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/60">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <span>Status saat ini:</span>
+          <span id="modalStatusBadge"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="modalRejectBtn"
+            class="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+            Tolak
+          </button>
+          <button type="button" id="modalApproveBtn"
+            class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold shadow-lg shadow-emerald-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed">
+            Setujui Pengiriman
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POP-UP KONFIRMASI KELUAR ADMIN -->
+  <div id="logoutModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl">
+      <div class="w-11 h-11 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400 mb-4">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+        </svg>
+      </div>
+      <h3 class="text-lg font-bold text-white">Apakah Anda yakin keluar?</h3>
+      <p class="text-xs text-slate-400 mt-1.5 mb-6">
+        Sesi admin akan diakhiri dan Anda akan diarahkan kembali ke halaman utama form pengisian.
+      </p>
+      <div class="flex items-center gap-2.5">
+        <button type="button" id="cancelLogoutBtn"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-sm transition">
+          Batal
+        </button>
+        <button type="button" id="confirmLogoutBtn"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-semibold text-sm shadow-lg shadow-rose-500/20 transition">
+          Ya, Keluar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // GANTI DENGAN URL WEB APP GOOGLE APPS SCRIPT KAMU (SAMA DENGAN index.html)
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLuwLMwtzF67jgbM6kHkvQxQBBh9y_xqXvjhW_1ohuxHHhdCwWSuzk05m84TiWvZZk/exec";
+
+    let allRecords = [];
+    let filteredRecords = [];
+    let activeModalIndex = null;
+    const updatingRows = new Set();
+
+    const loginScreen = document.getElementById("loginScreen");
+    const dashboardScreen = document.getElementById("dashboardScreen");
+    const loginForm = document.getElementById("loginForm");
+    const loginError = document.getElementById("loginError");
+    const loginBtn = document.getElementById("loginBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    // Inisialisasi sesi tanpa flash layar login
+    const savedPin = sessionStorage.getItem("gold_admin_pin");
+    if (savedPin) {
+      dashboardScreen.classList.remove("hidden");
+
+      const cachedRaw = sessionStorage.getItem("gold_admin_cache");
+      if (cachedRaw) {
+        try {
+          allRecords = JSON.parse(cachedRaw) || [];
+          applyFilters();
+        } catch (_) {}
+      }
+
+      fetchRecords(savedPin, true);
+    } else {
+      loginScreen.classList.remove("hidden");
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pin = document.getElementById("pinInput").value.trim();
+      await fetchRecords(pin, false);
+    });
+
+    async function fetchRecords(pin, isAutoLogin) {
+      if (isAutoLogin) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = "Menyinkronkan...";
+      } else {
+        loginBtn.disabled = true;
+        loginBtn.textContent = "Memverifikasi...";
+        loginError.classList.add("hidden");
+      }
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?key=${encodeURIComponent(pin)}`);
+        const data = await res.json();
+
+        if (data.status === "success") {
+          sessionStorage.setItem("gold_admin_pin", pin);
+          allRecords = data.records || [];
+          sessionStorage.setItem("gold_admin_cache", JSON.stringify(allRecords));
+
+          loginScreen.classList.add("hidden");
+          dashboardScreen.classList.remove("hidden");
+          applyFilters();
+        } else {
+          sessionStorage.removeItem("gold_admin_pin");
+          sessionStorage.removeItem("gold_admin_cache");
+          dashboardScreen.classList.add("hidden");
+          loginScreen.classList.remove("hidden");
+
+          if (!isAutoLogin) {
+            loginError.textContent = data.message || "PIN salah.";
+            loginError.classList.remove("hidden");
+          }
+        }
+      } catch (err) {
+        if (!isAutoLogin) {
+          loginError.textContent = "Gagal terhubung ke server: " + err.message;
+          loginError.classList.remove("hidden");
+        } else if (allRecords.length === 0) {
+          document.getElementById("tableBody").innerHTML =
+            `<tr><td colspan="7" class="py-10 text-center text-rose-400 text-xs">Gagal memuat data: ${escapeHtml(err.message)}</td></tr>`;
+        }
+      } finally {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "Muat Ulang Data";
+        loginBtn.disabled = false;
+        loginBtn.textContent = "Masuk Dashboard";
+      }
+    }
+
+    // Filter & Pencarian
+    const searchInput = document.getElementById("searchInput");
+    const statusFilterInput = document.getElementById("statusFilterInput");
+    const startDateInput = document.getElementById("startDateInput");
+    const endDateInput = document.getElementById("endDateInput");
+
+    [searchInput, statusFilterInput, startDateInput, endDateInput].forEach((el) => {
+      el.addEventListener("input", applyFilters);
+      el.addEventListener("change", applyFilters);
+    });
+
+    document.getElementById("resetFilterBtn").addEventListener("click", () => {
+      searchInput.value = "";
+      statusFilterInput.value = "ALL";
+      startDateInput.value = "";
+      endDateInput.value = "";
+      applyFilters();
+    });
+
+    refreshBtn.addEventListener("click", () => {
+      const pin = sessionStorage.getItem("gold_admin_pin");
+      if (pin) fetchRecords(pin, true);
+    });
+
+    // Kontrol Pop-up Konfirmasi Keluar
+    const logoutModal = document.getElementById("logoutModal");
+    const cancelLogoutBtn = document.getElementById("cancelLogoutBtn");
+    const confirmLogoutBtn = document.getElementById("confirmLogoutBtn");
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      logoutModal.classList.remove("hidden");
+    });
+
+    cancelLogoutBtn.addEventListener("click", () => {
+      logoutModal.classList.add("hidden");
+    });
+
+    logoutModal.addEventListener("click", (e) => {
+      if (e.target === logoutModal) {
+        logoutModal.classList.add("hidden");
+      }
+    });
+
+    confirmLogoutBtn.addEventListener("click", () => {
+      sessionStorage.removeItem("gold_admin_pin");
+      sessionStorage.removeItem("gold_admin_cache");
+      window.location.href = "Member.html";
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!logoutModal.classList.contains("hidden")) {
+          logoutModal.classList.add("hidden");
+        }
+        if (!document.getElementById("photoModal").classList.contains("hidden")) {
+          document.getElementById("photoModal").classList.add("hidden");
+          activeModalIndex = null;
+        }
+      }
+    });
+
+    function applyFilters() {
+      const keyword = searchInput.value.toLowerCase().trim();
+      const statusFilter = statusFilterInput.value;
+      const startVal = startDateInput.value ? new Date(startDateInput.value + "T00:00:00") : null;
+      const endVal = endDateInput.value ? new Date(endDateInput.value + "T23:59:59") : null;
+
+      filteredRecords = allRecords.filter((item) => {
+        const itemStatus = item.statusVerifikasi || "Pending";
+        const matchText =
+          !keyword ||
+          String(item.namaAkun).toLowerCase().includes(keyword) ||
+          String(item.batchId).toLowerCase().includes(keyword);
+
+        const matchStatus = statusFilter === "ALL" || itemStatus === statusFilter;
+
+        const itemDate = new Date(item.timestamp);
+        const matchStart = !startVal || itemDate >= startVal;
+        const matchEnd = !endVal || itemDate <= endVal;
+
+        return matchText && matchStatus && matchStart && matchEnd;
+      });
+
+      updateStats();
+      renderDailyTrendChart();
+      renderTable();
+
+      if (activeModalIndex !== null && filteredRecords[activeModalIndex]) {
+        syncModalVerificationState(filteredRecords[activeModalIndex]);
+      }
+    }
+
+    function updateStats() {
+      const totalGold = filteredRecords.reduce((sum, r) => sum + Number(r.jumlahEmas || 0), 0);
+      const approvedGold = filteredRecords
+        .filter((r) => (r.statusVerifikasi || "Pending") === "Disetujui")
+        .reduce((sum, r) => sum + Number(r.jumlahEmas || 0), 0);
+
+      const pendingCount = filteredRecords.filter((r) => (r.statusVerifikasi || "Pending") === "Pending").length;
+      const approvedCount = filteredRecords.filter((r) => (r.statusVerifikasi || "Pending") === "Disetujui").length;
+      const rejectedCount = filteredRecords.filter((r) => (r.statusVerifikasi || "Pending") === "Ditolak").length;
+
+      document.getElementById("statTotalGold").textContent = totalGold.toLocaleString("id-ID");
+      document.getElementById("statApprovedGold").textContent = `Disetujui: ${approvedGold.toLocaleString("id-ID")} Emas`;
+      document.getElementById("statPendingCount").textContent = pendingCount.toLocaleString("id-ID");
+      document.getElementById("statApprovedCount").textContent = approvedCount.toLocaleString("id-ID");
+      document.getElementById("statRejectedCount").textContent = rejectedCount.toLocaleString("id-ID");
+    }
+
+    // ==========================================
+    // UPDATE STATUS VERIFIKASI KE GOOGLE SHEETS
+    // ==========================================
+    window.updateVerificationStatus = async function (index, newStatus) {
+      const item = filteredRecords[index];
+      const pin = sessionStorage.getItem("gold_admin_pin");
+      if (!item || !pin) return;
+
+      const rowKey = `${item.rowNumber}_${item.batchId}`;
+      if (updatingRows.has(rowKey)) return;
+
+      updatingRows.add(rowKey);
+      renderTable();
+      if (activeModalIndex === index) {
+        syncModalVerificationState(item);
+      }
+
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "updateStatus",
+            key: pin,
+            rowNumber: item.rowNumber,
+            batchId: item.batchId,
+            namaAkun: item.namaAkun,
+            jumlahEmas: item.jumlahEmas,
+            status: newStatus
+          })
+        });
+
+        const result = await res.json();
+        if (result.status === "success") {
+          item.statusVerifikasi = newStatus;
+          if (result.rowNumber) item.rowNumber = result.rowNumber;
+          sessionStorage.setItem("gold_admin_cache", JSON.stringify(allRecords));
+        } else {
+          alert("Gagal memperbarui status: " + (result.message || "Terjadi kesalahan."));
+        }
+      } catch (err) {
+        alert("Gagal terhubung ke server: " + err.message);
+      } finally {
+        updatingRows.delete(rowKey);
+        applyFilters();
+      }
+    };
+
+    function getStatusBadgeHtml(status) {
+      if (status === "Disetujui") {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">Disetujui</span>`;
+      }
+      if (status === "Ditolak") {
+        return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 border border-rose-500/30 text-rose-300">Ditolak</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-300">Pending</span>`;
+    }
+
+    // ==========================================
+    // RENDER GRAFIK TREN HARIAN (PURE SVG)
+    // ==========================================
+    function toLocalDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dateObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatCompactNumber(num) {
+      if (num >= 1_000_000_000) return (num / 1_000_000_000).toFixed(1).replace(/\.0$/, "") + " M";
+      if (num >= 1_000_000) return (num / 1_000_000).toFixed(1).replace(/\.0$/, "") + " Jt";
+      if (num >= 10_000) return (num / 1_000).toFixed(0) + " rb";
+      return num.toLocaleString("id-ID");
+    }
+
+    function getNiceMaxY(maxVal) {
+      if (maxVal <= 0) return 100;
+      const magnitude = Math.pow(10, Math.floor(Math.log10(maxVal)));
+      const residual = maxVal / magnitude;
+      let niceResidual;
+      if (residual <= 1) niceResidual = 1;
+      else if (residual <= 2) niceResidual = 2;
+      else if (residual <= 2.5) niceResidual = 2.5;
+      else if (residual <= 5) niceResidual = 5;
+      else niceResidual = 10;
+      return niceResidual * magnitude;
+    }
+
+    function renderDailyTrendChart() {
+      const svg = document.getElementById("dailyTrendSvg");
+      const peakBadge = document.getElementById("chartPeakBadge");
+      const tooltip = document.getElementById("chartTooltip");
+      tooltip.classList.add("hidden");
+
+      const grouped = new Map();
+      filteredRecords.forEach((item) => {
+        const d = new Date(item.timestamp);
+        if (isNaN(d.getTime())) return;
+        const key = toLocalDateKey(d);
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            dateKey: key,
+            dateObj: new Date(d.getFullYear(), d.getMonth(), d.getDate()),
+            totalGold: 0,
+            txCount: 0
+          });
+        }
+        const entry = grouped.get(key);
+        entry.totalGold += Number(item.jumlahEmas || 0);
+        entry.txCount += 1;
+      });
+
+      const dailyData = Array.from(grouped.values()).sort((a, b) =>
+        a.dateKey.localeCompare(b.dateKey)
+      );
+
+      if (dailyData.length === 0) {
+        peakBadge.classList.add("hidden");
+        svg.innerHTML = `
+          <rect x="0" y="0" width="840" height="260" fill="transparent" />
+          <text x="420" y="132" text-anchor="middle" fill="#64748b" font-size="13" font-family="sans-serif">
+            Belum ada data pengiriman untuk ditampilkan pada grafik.
+          </text>
+        `;
+        return;
+      }
+
+      const peakDay = dailyData.reduce((max, cur) => (cur.totalGold > max.totalGold ? cur : max), dailyData[0]);
+      const peakDateStr = peakDay.dateObj.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+      peakBadge.textContent = `Puncak: ${peakDay.totalGold.toLocaleString("id-ID")} Emas (${peakDateStr})`;
+      peakBadge.classList.remove("hidden");
+
+      const W = 840;
+      const H = 260;
+      const padLeft = 68;
+      const padRight = 28;
+      const padTop = 24;
+      const padBottom = 38;
+      const plotW = W - padLeft - padRight;
+      const plotH = H - padTop - padBottom;
+      const baselineY = padTop + plotH;
+
+      const rawMax = Math.max(...dailyData.map((d) => d.totalGold), 10);
+      const maxY = getNiceMaxY(rawMax);
+      const ySteps = 4;
+
+      let gridHtml = "";
+      for (let i = 0; i <= ySteps; i++) {
+        const ratio = i / ySteps;
+        const val = Math.round(maxY * ratio);
+        const y = baselineY - ratio * plotH;
+        const strokeColor = i === 0 ? "#334155" : "#1e293b";
+        const dashAttr = i === 0 ? "" : `stroke-dasharray="4 4"`;
+
+        gridHtml += `
+          <line x1="${padLeft}" y1="${y}" x2="${W - padRight}" y2="${y}" stroke="${strokeColor}" stroke-width="1" ${dashAttr} />
+          <text x="${padLeft - 10}" y="${y + 4}" text-anchor="end" fill="#64748b" font-size="11" font-family="sans-serif">
+            ${formatCompactNumber(val)}
+          </text>
+        `;
+      }
+
+      const n = dailyData.length;
+      const points = dailyData.map((d, idx) => {
+        const x = n === 1 ? padLeft + plotW / 2 : padLeft + (idx / (n - 1)) * plotW;
+        const y = baselineY - (d.totalGold / maxY) * plotH;
+        return { ...d, x, y, idx };
+      });
+
+      let pathHtml = "";
+      if (n === 1) {
+        const p = points[0];
+        pathHtml = `
+          <line x1="${p.x}" y1="${p.y}" x2="${p.x}" y2="${baselineY}" stroke="#f59e0b" stroke-width="2" stroke-dasharray="4 4" opacity="0.6" />
+        `;
+      } else {
+        const lineD = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ");
+        const areaD = `${lineD} L ${points[n - 1].x.toFixed(1)} ${baselineY} L ${points[0].x.toFixed(1)} ${baselineY} Z`;
+        pathHtml = `
+          <path d="${areaD}" fill="url(#goldAreaGrad)" />
+          <path d="${lineD}" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+        `;
+      }
+
+      const maxLabels = 8;
+      const labelStep = Math.max(1, Math.ceil(n / maxLabels));
+      let xLabelsHtml = "";
+      points.forEach((p, idx) => {
+        const isFirstOrLast = idx === 0 || idx === n - 1;
+        if (idx % labelStep === 0 || (isFirstOrLast && n <= 12)) {
+          const shortDate = p.dateObj.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+          xLabelsHtml += `
+            <text x="${p.x.toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#64748b" font-size="11" font-family="sans-serif">
+              ${shortDate}
+            </text>
+          `;
+        }
+      });
+
+      const sliceW = n === 1 ? plotW : plotW / (n - 1);
+      let pointsHtml = "";
+      points.forEach((p, idx) => {
+        const hitX = Math.max(padLeft, p.x - sliceW / 2);
+        const hitW = Math.min(W - padRight - hitX, sliceW);
+
+        pointsHtml += `
+          <g class="chart-node-group">
+            <line id="crosshair-${idx}" x1="${p.x.toFixed(1)}" y1="${padTop}" x2="${p.x.toFixed(1)}" y2="${baselineY}"
+              stroke="#fbbf24" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
+            <circle id="dot-${idx}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5"
+              fill="#0f172a" stroke="#f59e0b" stroke-width="2.5" />
+            <rect x="${hitX.toFixed(1)}" y="${padTop}" width="${Math.max(12, hitW).toFixed(1)}" height="${plotH}"
+              fill="transparent" class="cursor-pointer"
+              data-idx="${idx}" />
+          </g>
+        `;
+      });
+
+      svg.innerHTML = `
+        <defs>
+          <linearGradient id="goldAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        ${gridHtml}
+        ${pathHtml}
+        ${xLabelsHtml}
+        ${pointsHtml}
+      `;
+
+      const wrapper = document.getElementById("chartWrapper");
+      svg.querySelectorAll("rect[data-idx]").forEach((rect) => {
+        rect.addEventListener("mouseenter", () => {
+          const idx = Number(rect.dataset.idx);
+          const p = points[idx];
+          if (!p) return;
+
+          const dot = document.getElementById(`dot-${idx}`);
+          const crosshair = document.getElementById(`crosshair-${idx}`);
+          if (dot) {
+            dot.setAttribute("r", "6.5");
+            dot.setAttribute("fill", "#f59e0b");
+          }
+          if (crosshair) crosshair.setAttribute("opacity", "0.65");
+
+          document.getElementById("tooltipDate").textContent = p.dateObj.toLocaleDateString("id-ID", {
+            weekday: "short",
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+          });
+          document.getElementById("tooltipGold").textContent = `${p.totalGold.toLocaleString("id-ID")} Emas`;
+          document.getElementById("tooltipCount").textContent = `${p.txCount} pengirim tercatat`;
+
+          tooltip.classList.remove("hidden");
+
+          const svgRect = svg.getBoundingClientRect();
+          const scaleX = svgRect.width / W;
+          const scaleY = svgRect.height / H;
+
+          const pixelX = p.x * scaleX;
+          const pixelY = p.y * scaleY;
+          const tipW = tooltip.offsetWidth || 150;
+          const tipH = tooltip.offsetHeight || 68;
+
+          let leftPos = pixelX - tipW / 2;
+          leftPos = Math.max(8, Math.min(wrapper.clientWidth - tipW - 8, leftPos));
+
+          let topPos = pixelY - tipH - 12;
+          if (topPos < 4) topPos = pixelY + 14;
+
+          tooltip.style.left = `${leftPos}px`;
+          tooltip.style.top = `${topPos}px`;
+        });
+
+        rect.addEventListener("mouseleave", () => {
+          const idx = Number(rect.dataset.idx);
+          const dot = document.getElementById(`dot-${idx}`);
+          const crosshair = document.getElementById(`crosshair-${idx}`);
+          if (dot) {
+            dot.setAttribute("r", "4.5");
+            dot.setAttribute("fill", "#0f172a");
+          }
+          if (crosshair) crosshair.setAttribute("opacity", "0");
+          tooltip.classList.add("hidden");
+        });
+      });
+    }
+
+    // ==========================================
+    // RENDER TABEL DATA
+    // ==========================================
+    function renderTable() {
+      const tbody = document.getElementById("tableBody");
+      if (filteredRecords.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-500 text-xs">Tidak ada data pengiriman yang sesuai.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredRecords
+        .map((item, idx) => {
+          const dateFormatted = new Date(item.timestamp).toLocaleString("id-ID", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
+
+          const status = item.statusVerifikasi || "Pending";
+          const rowKey = `${item.rowNumber}_${item.batchId}`;
+          const isUpdating = updatingRows.has(rowKey);
+
+          const approveDisabled = isUpdating || status === "Disetujui";
+          const rejectDisabled = isUpdating || status === "Ditolak";
+
+          return `
+            <tr class="hover:bg-slate-800/40 transition">
+              <td class="py-3.5 px-4 text-xs text-slate-400 whitespace-nowrap">${dateFormatted}</td>
+              <td class="py-3.5 px-4 text-xs font-mono text-slate-300 whitespace-nowrap">${item.batchId}</td>
+              <td class="py-3.5 px-4 font-medium text-white">${escapeHtml(item.namaAkun)}</td>
+              <td class="py-3.5 px-4 text-right font-semibold text-amber-400 whitespace-nowrap">
+                ${Number(item.jumlahEmas).toLocaleString("id-ID")}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                <button onclick="openPhotoModal(${idx})"
+                  class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-400 text-xs font-medium transition">
+                  Lihat Foto
+                </button>
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                ${isUpdating
+                  ? `<span class="text-xs text-slate-400 animate-pulse">Menyimpan...</span>`
+                  : getStatusBadgeHtml(status)}
+              </td>
+              <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="updateVerificationStatus(${idx}, 'Disetujui')"
+                    ${approveDisabled ? "disabled" : ""}
+                    title="Setujui Transaksi"
+                    class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-medium transition disabled:opacity-35 disabled:cursor-not-allowed">
+                    Setujui
+                  </button>
+                  <button onclick="updateVerificationStatus(${idx}, 'Ditolak')"
+                    ${rejectDisabled ? "disabled" : ""}
+                    title="Tolak Transaksi"
+                    class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-medium transition disabled:opacity-35 disabled:cursor-not-allowed">
+                    Tolak
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    // Modal Preview Foto Drive & Aksi Verifikasi Cepat
+    function extractDriveImageUrl(driveUrl) {
+      const match = String(driveUrl).match(/\/d\/([a-zA-Z0-9_-]+)/);
+      return match ? `https://drive.google.com/thumbnail?id=${match[1]}&sz=w1000` : driveUrl;
+    }
+
+    function syncModalVerificationState(item) {
+      const status = item.statusVerifikasi || "Pending";
+      const rowKey = `${item.rowNumber}_${item.batchId}`;
+      const isUpdating = updatingRows.has(rowKey);
+
+      document.getElementById("modalStatusBadge").innerHTML = isUpdating
+        ? `<span class="text-xs text-slate-400 animate-pulse">Menyimpan...</span>`
+        : getStatusBadgeHtml(status);
+
+      const approveBtn = document.getElementById("modalApproveBtn");
+      const rejectBtn = document.getElementById("modalRejectBtn");
+
+      approveBtn.disabled = isUpdating || status === "Disetujui";
+      rejectBtn.disabled = isUpdating || status === "Ditolak";
+    }
+
+    window.openPhotoModal = function (index) {
+      const item = filteredRecords[index];
+      if (!item) return;
+
+      activeModalIndex = index;
+
+      document.getElementById("modalTitle").textContent = `Akun: ${item.namaAkun} (${Number(item.jumlahEmas).toLocaleString("id-ID")} Emas)`;
+      document.getElementById("modalSubtitle").textContent = `${item.batchId} • ${new Date(item.timestamp).toLocaleString("id-ID")}`;
+
+      document.getElementById("imgBefore").src = extractDriveImageUrl(item.fotoSebelum);
+      document.getElementById("linkBeforeDrive").href = item.fotoSebelum;
+
+      document.getElementById("imgAfter").src = extractDriveImageUrl(item.fotoSesudah);
+      document.getElementById("linkAfterDrive").href = item.fotoSesudah;
+
+      syncModalVerificationState(item);
+      document.getElementById("photoModal").classList.remove("hidden");
+    };
+
+    document.getElementById("modalApproveBtn").addEventListener("click", () => {
+      if (activeModalIndex !== null) {
+        updateVerificationStatus(activeModalIndex, "Disetujui");
+      }
+    });
+
+    document.getElementById("modalRejectBtn").addEventListener("click", () => {
+      if (activeModalIndex !== null) {
+        updateVerificationStatus(activeModalIndex, "Ditolak");
+      }
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      document.getElementById("photoModal").classList.add("hidden");
+      activeModalIndex = null;
+    });
+
+    // Export ke File Excel (.xlsx)
+    document.getElementById("exportExcelBtn").addEventListener("click", () => {
+      if (filteredRecords.length === 0) {
+        alert("Tidak ada data untuk diunduh.");
+        return;
+      }
+
+      const rows = filteredRecords.map((item, i) => ({
+        "No": i + 1,
+        "Waktu Pengiriman": new Date(item.timestamp).toLocaleString("id-ID"),
+        "ID Batch": item.batchId,
+        "Nama Akun": item.namaAkun,
+        "Jumlah Emas": Number(item.jumlahEmas),
+        "Status Verifikasi": item.statusVerifikasi || "Pending",
+        "Link Foto Sebelum": item.fotoSebelum,
+        "Link Foto Sesudah": item.fotoSesudah
+      }));
+
+      // Tambahkan baris total di paling bawah
+      const totalEmas = filteredRecords.reduce((sum, r) => sum + Number(r.jumlahEmas || 0), 0);
+      rows.push({
+        "No": "",
+        "Waktu Pengiriman": "",
+        "ID Batch": "",
+        "Nama Akun": "TOTAL KESELURUHAN",
+        "Jumlah Emas": totalEmas,
+        "Status Verifikasi": "",
+        "Link Foto Sebelum": "",
+        "Link Foto Sesudah": ""
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(rows);
+      worksheet["!cols"] = [
+        { wch: 5 },  // No
+        { wch: 22 }, // Waktu
+        { wch: 24 }, // ID Batch
+        { wch: 22 }, // Nama Akun
+        { wch: 16 }, // Jumlah Emas
+        { wch: 18 }, // Status Verifikasi
+        { wch: 45 }, // Link Sebelum
+        { wch: 45 }  // Link Sesudah
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Rekap Pengiriman Emas");
+
+      const today = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(workbook, `Rekap_Pengiriman_Emas_${today}.xlsx`);
+    });
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
